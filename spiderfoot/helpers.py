@@ -203,7 +203,7 @@ class SpiderFootHelpers():
                 continue
 
             ruleName = filename.split('.')[0]
-            with open(path + filename, 'r') as f:
+            with open(os.path.join(path, filename), 'r') as f:
                 correlationRulesRaw[ruleName] = f.read()
 
         return correlationRulesRaw
@@ -758,7 +758,7 @@ class SpiderFootHelpers():
 
         try:
             return phonenumbers.is_valid_number(phonenumbers.parse(phone))
-        except Exception:
+        except phonenumbers.NumberParseException:
             return False
 
     @staticmethod
