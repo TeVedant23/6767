@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 import time
 from os.path import expanduser
@@ -151,10 +152,9 @@ class SpiderFootCli(cmd.Cmd):
             print(cout)
 
         if self.ownopts['cli.spool']:
-            f = codecs.open(self.ownopts['cli.spool_file'], "a", encoding="utf-8")
-            f.write(sout)
-            f.write('\n')
-            f.close()
+            with codecs.open(self.ownopts['cli.spool_file'], "a", encoding="utf-8") as f:
+                f.write(sout)
+                f.write('\n')
 
     # Shortcut commands
     def do_debug(self, line):
@@ -204,15 +204,13 @@ class SpiderFootCli(cmd.Cmd):
     # Run before all commands to handle history and spooling
     def precmd(self, line):
         if self.ownopts['cli.history'] and line != "EOF":
-            f = codecs.open(self.ownopts["cli.history_file"], "a", encoding="utf-8")
-            f.write(line)
-            f.write('\n')
-            f.close()
+            with codecs.open(self.ownopts["cli.history_file"], "a", encoding="utf-8") as f:
+                f.write(line)
+                f.write('\n')
         if self.ownopts['cli.spool']:
-            f = codecs.open(self.ownopts["cli.spool_file"], "a", encoding="utf-8")
-            f.write(self.prompt + line)
-            f.write('\n')
-            f.close()
+            with codecs.open(self.ownopts["cli.spool_file"], "a", encoding="utf-8") as f:
+                f.write(self.prompt + line)
+                f.write('\n')
 
         return line
 
@@ -1326,7 +1324,15 @@ class SpiderFootCli(cmd.Cmd):
         """shell
         Run a shell command locally."""
         self.dprint("Running shell command:" + str(line))
-        self.dprint(os.popen(line).read(), plain=True)  # noqa: DUO106
+        try:
+            result = subprocess.run(line, shell=True, capture_output=True, text=True, timeout=30)
+            self.dprint(result.stdout, plain=True)
+            if result.stderr:
+                self.dprint("stderr: " + result.stderr, plain=True)
+        except subprocess.TimeoutExpired:
+            self.dprint("Command timed out after 30 seconds", plain=True)
+        except Exception as e:
+            self.dprint(f"Error running command: {e}", plain=True)
 
     def do_clear(self, line):
         """clear
